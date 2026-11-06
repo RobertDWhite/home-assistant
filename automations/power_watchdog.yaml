@@ -124,7 +124,6 @@
         - sensor.ups_status_data
         - climate.master_bath
         - climate.thermostat_1_nativezone
-        - climate.jacuzzi_j_475_thermostat
         - lock.front_door
         - lock.back_door
         - lock.storage_room_lock
