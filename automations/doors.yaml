@@ -369,71 +369,24 @@
           value_template: '{{ repeat.index >= 40 }}'
 
 - id: doors_notifications_silence_timer
-  alias: Doors - silence door notifications for 5 minutes
+  alias: Doors - keep notification mute until manually enabled
   description: >-
-    input_boolean.door_notifications is exposed to HomeKit as the "Door Notifications" switch
-    ("Hey Siri, turn off the door notifications" for deliveries). Turning it off starts
-    timer.door_notifications_silence (5 min, restored across restarts); when the timer finishes
-    the switch turns back on. Turning it back on early cancels the timer.
-  mode: queued
+    Door Notifications is exposed to HomeKit. Off stays off until manually enabled.
+    Cancel the old five-minute silence timer so it cannot re-enable notifications.
+  mode: restart
   triggers:
     - trigger: state
-      id: silenced
       entity_id: input_boolean.door_notifications
       to: "off"
     - trigger: state
-      id: unsilenced
       entity_id: input_boolean.door_notifications
       to: "on"
-    - trigger: event
-      id: timer_done
-      event_type: timer.finished
-      event_data:
-        entity_id: timer.door_notifications_silence
     - trigger: homeassistant
-      id: startup
       event: start
   actions:
-    - choose:
-        - conditions:
-            - condition: trigger
-              id: silenced
-          sequence:
-            - action: timer.start
-              target:
-                entity_id: timer.door_notifications_silence
-              data:
-                duration: "00:05:00"
-        - conditions:
-            - condition: trigger
-              id: unsilenced
-          sequence:
-            - action: timer.cancel
-              target:
-                entity_id: timer.door_notifications_silence
-        - conditions:
-            - condition: trigger
-              id: timer_done
-          sequence:
-            - action: input_boolean.turn_on
-              target:
-                entity_id: input_boolean.door_notifications
-        - alias: After a restart, never leave notifications off without a running timer
-          conditions:
-            - condition: trigger
-              id: startup
-            - condition: state
-              entity_id: input_boolean.door_notifications
-              state: "off"
-            - condition: not
-              conditions:
-                - condition: state
-                  entity_id: timer.door_notifications_silence
-                  state: [active, paused]
-          sequence:
-            - action: input_boolean.turn_on
-              target:
-                entity_id: input_boolean.door_notifications
+    - action: timer.cancel
+      target:
+        entity_id: timer.door_notifications_silence
 
 - id: alarm_auto_arm_midnight
   alias: Alarm - auto arm (home) at midnight
