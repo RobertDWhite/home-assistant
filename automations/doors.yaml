@@ -2,6 +2,8 @@
 # binary_sensor.front_door_contact / back_door_contact / garage_entry_door_contact (the house-to-garage
 # door, not the overhead garage door) are also Alarmo
 # sensors (armed_away + armed_home, entry/exit delay), configured in the Alarmo panel.
+# The back door contact sensor is out of the triggers below (and disabled in Alarmo) while it
+# misreads as open; the label/camera maps still list it so it can go straight back in.
 
 - id: doors_left_open
   alias: Doors - left open
@@ -11,7 +13,6 @@
     - trigger: state
       entity_id:
         - binary_sensor.front_door_contact
-        - binary_sensor.back_door_contact
         - binary_sensor.garage_entry_door_contact
       to: "on"
       for:
@@ -45,7 +46,6 @@
     - trigger: state
       entity_id:
         - binary_sensor.front_door_contact
-        - binary_sensor.back_door_contact
         - binary_sensor.garage_entry_door_contact
       from: "off"
       to: "on"
@@ -101,7 +101,6 @@
     - trigger: state
       entity_id:
         - binary_sensor.front_door_contact_tamper
-        - binary_sensor.back_door_contact_tamper
         - binary_sensor.garage_entry_door_contact_tamper
       from: "off"
       to: "on"
@@ -240,7 +239,6 @@
     - trigger: state
       entity_id:
         - binary_sensor.front_door_contact
-        - binary_sensor.back_door_contact
       from: "off"
       to: "on"
     - trigger: state
@@ -297,7 +295,6 @@
   - trigger: state
     entity_id:
     - binary_sensor.front_door_contact
-    - binary_sensor.back_door_contact
     - binary_sensor.garage_entry_door_contact
     from: 'off'
     to: 'on'
