@@ -1,0 +1,173 @@
+# Owl Wired smoke/CO alarms (Matter). The alarms sound and interconnect on their own;
+# these automations add phone alerts, announcements, maintenance notices and an
+# air-quality response that runs the HVAC fan when the bedroom air gets poor.
+
+- id: owl_smoke_co_detected
+  alias: Safety - Owl alarm detects smoke or CO
+  description: Critical phone alert and full-volume house announcement when an Owl alarm detects smoke or carbon monoxide.
+  mode: single
+  max_exceeded: silent
+  triggers:
+    - trigger: state
+      entity_id:
+        - binary_sensor.annie_smoke_co_smoke
+        - binary_sensor.annie_smoke_co_carbon_monoxide
+        - binary_sensor.weston_smoke_co_smoke
+        - binary_sensor.weston_smoke_co_carbon_monoxide
+      from: "off"
+      to: "on"
+  variables:
+    hazard: "{{ 'Carbon monoxide' if 'carbon_monoxide' in trigger.entity_id else 'Smoke' }}"
+    room: "{{ area_name(trigger.entity_id) or 'the house' }}"
+    message: "Warning. {{ hazard }} detected in {{ room }}. Please check the house now."
+  actions:
+    - parallel:
+        - action: script.turn_on
+          continue_on_error: true
+          target:
+            entity_id: script.matrix_homeassistant_alert
+          data:
+            variables:
+              title: SMOKE / CO ALARM
+              message: "{{ hazard }} detected in {{ room }}"
+        - action: notify.mobile_app_iphone_robert
+          continue_on_error: true
+          data:
+            title: "SMOKE / CO ALARM"
+            message: "{{ hazard }} detected in {{ room }}"
+            data:
+              push:
+                sound:
+                  name: default
+                  critical: 1
+                  volume: 1.0
+              interruption-level: critical
+        - action: script.sonos_say
+          continue_on_error: true
+          data:
+            sonos_entity: media_player.family_room
+            volume: 0.8
+            message: "{{ message }}"
+        - action: script.sonos_say
+          continue_on_error: true
+          data:
+            sonos_entity: media_player.unnamed_room_2
+            volume: 0.8
+            message: "{{ message }}"
+        - action: script.sonos_say
+          continue_on_error: true
+          data:
+            sonos_entity: media_player.dining_room
+            volume: 0.8
+            message: "{{ message }}"
+        - action: script.sonos_say
+          continue_on_error: true
+          data:
+            sonos_entity: media_player.unnamed_room
+            volume: 0.8
+            message: "{{ message }}"
+
+- id: owl_alarm_maintenance
+  alias: Safety - Owl alarm needs attention
+  description: Normal phone notice when an Owl alarm reports a hardware fault, end of service or a battery problem.
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - binary_sensor.annie_smoke_co_hardware_fault
+        - binary_sensor.annie_smoke_co_end_of_service
+        - binary_sensor.annie_smoke_co_battery_alert
+        - binary_sensor.weston_smoke_co_hardware_fault
+        - binary_sensor.weston_smoke_co_end_of_service
+        - binary_sensor.weston_smoke_co_battery_alert
+      from: "off"
+      to: "on"
+      for: "00:05:00"
+  actions:
+    - action: notify.mobile_app_iphone_robert
+      data:
+        title: "Smoke alarm needs attention"
+        message: "{{ area_name(trigger.entity_id) }}: {{ trigger.to_state.name }}"
+
+- id: owl_air_quality_poor_fan_on
+  alias: Air quality - run HVAC fan when bedroom air is poor
+  description: When an Owl alarm reports poor air for 10 minutes, switch the HVAC fan from Auto to On to filter the air.
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.annie_smoke_co_air_quality
+        - sensor.weston_smoke_co_air_quality
+      to:
+        - poor
+        - very_poor
+        - extremely_poor
+      for: "00:10:00"
+  conditions:
+    - condition: state
+      entity_id: input_boolean.air_quality_fan_boost
+      state: "off"
+    - condition: state
+      entity_id: climate.thermostat_1_nativezone
+      attribute: fan_mode
+      state: Auto
+  actions:
+    - action: climate.set_fan_mode
+      target:
+        entity_id: climate.thermostat_1_nativezone
+      data:
+        fan_mode: "On"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.air_quality_fan_boost
+    - action: notify.mobile_app_iphone_robert
+      continue_on_error: true
+      data:
+        title: "Air quality"
+        message: "{{ area_name(trigger.entity_id) }} air is {{ trigger.to_state.state | replace('_', ' ') }}. Running the HVAC fan until it clears."
+        data:
+          push:
+            interruption-level: passive
+
+- id: owl_air_quality_recovered_fan_auto
+  alias: Air quality - return HVAC fan to Auto when air clears
+  description: Once both Owl alarms have reported good, fair or moderate air for 30 minutes, put the HVAC fan back to Auto (only if the boost turned it on).
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.annie_smoke_co_air_quality
+        - sensor.weston_smoke_co_air_quality
+      to:
+        - good
+        - fair
+        - moderate
+      for: "00:30:00"
+    - trigger: state
+      entity_id: input_boolean.air_quality_fan_boost
+      to: "on"
+      for: "04:00:00"
+  conditions:
+    - condition: state
+      entity_id: input_boolean.air_quality_fan_boost
+      state: "on"
+    - condition: template
+      value_template: >
+        {{ trigger.platform == 'state' and trigger.entity_id == 'input_boolean.air_quality_fan_boost'
+           or (states('sensor.annie_smoke_co_air_quality') in ['good', 'fair', 'moderate', 'unknown', 'unavailable']
+               and states('sensor.weston_smoke_co_air_quality') in ['good', 'fair', 'moderate', 'unknown', 'unavailable']) }}
+  actions:
+    - if:
+        - condition: state
+          entity_id: climate.thermostat_1_nativezone
+          attribute: fan_mode
+          state: "On"
+      then:
+        - action: climate.set_fan_mode
+          target:
+            entity_id: climate.thermostat_1_nativezone
+          data:
+            fan_mode: Auto
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.air_quality_fan_boost
