@@ -1,0 +1,61 @@
+# Zone switches on the Skylight panel's Music tab (see scripts/skylight_music.yaml).
+# Off: the speaker leaves the group and pauses. On while another zone is playing:
+# the speaker joins that zone's group.
+
+- id: skylight_music_zone_off
+  alias: Skylight music - drop a zone when it is switched off
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_boolean.skylight_music_kitchen
+        - input_boolean.skylight_music_great_room
+        - input_boolean.skylight_music_dining_room
+      from: "on"
+      to: "off"
+  variables:
+    players:
+      input_boolean.skylight_music_kitchen: media_player.kitchen_2
+      input_boolean.skylight_music_great_room: media_player.great_room_sonos
+      input_boolean.skylight_music_dining_room: media_player.dining_room_sonos
+    player: "{{ players[trigger.entity_id] }}"
+  actions:
+    - action: media_player.unjoin
+      continue_on_error: true
+      target:
+        entity_id: "{{ player }}"
+    - action: media_player.media_pause
+      continue_on_error: true
+      target:
+        entity_id: "{{ player }}"
+
+- id: skylight_music_zone_on
+  alias: Skylight music - add a zone to what is already playing
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_boolean.skylight_music_kitchen
+        - input_boolean.skylight_music_great_room
+        - input_boolean.skylight_music_dining_room
+      from: "off"
+      to: "on"
+  variables:
+    players:
+      input_boolean.skylight_music_kitchen: media_player.kitchen_2
+      input_boolean.skylight_music_great_room: media_player.great_room_sonos
+      input_boolean.skylight_music_dining_room: media_player.dining_room_sonos
+    player: "{{ players[trigger.entity_id] }}"
+    leader: >-
+      {{ players.values() | reject('eq', player) | select('is_state', 'playing') | list | first | default('') }}
+  conditions:
+    - condition: template
+      value_template: "{{ leader != '' }}"
+  actions:
+    - action: media_player.join
+      continue_on_error: true
+      target:
+        entity_id: "{{ leader }}"
+      data:
+        group_members:
+          - "{{ player }}"

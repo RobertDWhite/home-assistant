@@ -1,0 +1,87 @@
+# Music controls for the Skylight wall panel (Music tab of the skylight-hub
+# dashboard). Playback goes through Music Assistant, so Apple Music playlists
+# reach the AirPlay and Sonos speakers together.
+#
+# Three main-floor zones, each with an on/off helper and a preset volume. A
+# playlist starts on every zone that is switched on: the first zone leads and
+# the rest are joined to it. A speaker Music Assistant cannot group with the
+# leader gets the same playlist on its own instead (not sample-synced).
+# Switching a zone off drops that speaker (automations/skylight_music.yaml).
+
+skylight_play_playlist:
+  alias: Skylight - play a playlist on the main-floor speakers
+  icon: mdi:playlist-play
+  mode: restart
+  fields:
+    playlist:
+      description: Music Assistant playlist URI
+      example: library://playlist/32
+  variables:
+    zones:
+      - switch: input_boolean.skylight_music_kitchen
+        player: media_player.kitchen_2
+        volume: 0.25
+      - switch: input_boolean.skylight_music_great_room
+        player: media_player.great_room_sonos
+        volume: 0.25
+      - switch: input_boolean.skylight_music_dining_room
+        player: media_player.dining_room_sonos
+        volume: 0.2
+    active: "{{ zones | selectattr('switch', 'is_state', 'on') | list }}"
+    players: "{{ active | map(attribute='player') | list }}"
+  sequence:
+    - condition: template
+      value_template: "{{ players | count > 0 }}"
+    - repeat:
+        for_each: "{{ active }}"
+        sequence:
+          - action: media_player.volume_set
+            continue_on_error: true
+            target:
+              entity_id: "{{ repeat.item.player }}"
+            data:
+              volume_level: "{{ repeat.item.volume }}"
+    - if:
+        - condition: template
+          value_template: "{{ players | count > 1 }}"
+      then:
+        - action: media_player.join
+          continue_on_error: true
+          target:
+            entity_id: "{{ players[0] }}"
+          data:
+            group_members: "{{ players[1:] }}"
+    - action: music_assistant.play_media
+      target:
+        entity_id: "{{ players[0] }}"
+      data:
+        media_id: "{{ playlist }}"
+        media_type: playlist
+        enqueue: replace
+    - delay: 3
+    - variables:
+        grouped: "{{ state_attr(players[0], 'group_members') or [] }}"
+    - repeat:
+        for_each: "{{ players[1:] | reject('in', grouped) | list }}"
+        sequence:
+          - action: music_assistant.play_media
+            continue_on_error: true
+            target:
+              entity_id: "{{ repeat.item }}"
+            data:
+              media_id: "{{ playlist }}"
+              media_type: playlist
+              enqueue: replace
+
+skylight_music_stop:
+  alias: Skylight - stop the main-floor speakers
+  icon: mdi:stop
+  mode: single
+  sequence:
+    - action: media_player.media_pause
+      continue_on_error: true
+      target:
+        entity_id:
+          - media_player.kitchen_2
+          - media_player.great_room_sonos
+          - media_player.dining_room_sonos
