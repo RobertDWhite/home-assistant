@@ -1,0 +1,28 @@
+### DELIVERIES #########################################
+# Packages coming to the house, from the in-cluster deliveries app, which reads the carriers'
+# own notification mail (USPS Informed Delivery, FedEx, UPS). It replaces the Mail and Packages
+# integration, which read 0 for every carrier. The numbers are attributes here and become
+# sensors in template/deliveries.yaml. State: ok, or stale when the app has not read the
+# mailbox recently (its counts are then null and those sensors go unavailable, never 0).
+- platform: rest
+  name: Deliveries
+  unique_id: deliveries_summary
+  resource: https://deliveries.internal.white.fm/api/summary
+  scan_interval: 300
+  timeout: 15
+  icon: mdi:package-variant-closed
+  value_template: "{{ 'ok' if value_json.fresh else 'stale' }}"
+  json_attributes:
+    - updated
+    - fresh
+    - problems
+    - today
+    - coming
+    - overdue
+    - attention
+    - label
+    - delivered_today
+    - mail_today
+    - today_list
+    - coming_list
+    - attention_list

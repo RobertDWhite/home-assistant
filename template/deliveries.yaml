@@ -1,0 +1,39 @@
+# Counts from sensor.deliveries (sensor/deliveries.yaml). Each is unavailable rather than 0
+# when the deliveries app has no current answer; USPS mail is unknown until the day's digest.
+- sensor:
+    - name: Packages due today
+      unique_id: deliveries_today
+      icon: mdi:truck-delivery
+      unit_of_measurement: packages
+      state: "{{ state_attr('sensor.deliveries', 'today') }}"
+      availability: "{{ state_attr('sensor.deliveries', 'today') is number }}"
+    - name: Packages on the way
+      unique_id: deliveries_coming
+      icon: mdi:truck-fast
+      unit_of_measurement: packages
+      state: "{{ state_attr('sensor.deliveries', 'coming') }}"
+      availability: "{{ state_attr('sensor.deliveries', 'coming') is number }}"
+    - name: Packages delivered today
+      unique_id: deliveries_delivered_today
+      icon: mdi:package-variant-closed-check
+      unit_of_measurement: packages
+      state: "{{ state_attr('sensor.deliveries', 'delivered_today') }}"
+      availability: "{{ state_attr('sensor.deliveries', 'delivered_today') is number }}"
+    - name: USPS mail today
+      unique_id: deliveries_mail_today
+      icon: mdi:email-outline
+      unit_of_measurement: pieces
+      state: "{{ state_attr('sensor.deliveries', 'mail_today') }}"
+      availability: "{{ state_attr('sensor.deliveries', 'mail_today') is number }}"
+  binary_sensor:
+    - name: Package needs attention
+      unique_id: deliveries_attention
+      icon: mdi:package-variant-remove
+      device_class: problem
+      # A carrier exception, or a package past its date with no delivery confirmation.
+      state: >
+        {{ (state_attr('sensor.deliveries', 'attention') or 0)
+           + (state_attr('sensor.deliveries', 'overdue') or 0) > 0 }}
+      availability: "{{ state_attr('sensor.deliveries', 'fresh') == true }}"
+      attributes:
+        packages: "{{ state_attr('sensor.deliveries', 'attention_list') or [] }}"
