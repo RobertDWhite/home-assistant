@@ -158,6 +158,19 @@
                       critical: 1
                       volume: 1.0
                     interruption-level: critical
+            - action: notify.mobile_app_iphone_emily
+              continue_on_error: true
+              data:
+                title: ALARM
+                message: "Alarm triggered by {{ what }}."
+                data:
+                  url: /lovelace/cameras
+                  push:
+                    sound:
+                      name: default
+                      critical: 1
+                      volume: 1.0
+                    interruption-level: critical
         - action: script.sonos_say
           continue_on_error: true
           data:

@@ -47,7 +47,9 @@ matrix_homeassistant_alert:
         notification_id: matrix_homeassistant_delivery_failed
         title: Matrix alert delivery failed
         message: >-
-          An alert could not be delivered to the encrypted Home Assistant Matrix room after
-          three attempts. Check Hookshot and its webhook connection. No plaintext fallback was used.
+          Hookshot did not confirm an alert for the encrypted Home Assistant Matrix room after
+          three attempts. It answers with an error after 5 seconds even when the message is only
+          slow, so check the room first: it may have arrived, possibly more than once. No
+          plaintext fallback was used.
     - stop: Matrix alert could not be delivered
       error: true

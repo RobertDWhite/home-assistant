@@ -89,6 +89,68 @@
         title: "Smoke alarm needs attention"
         message: "{{ area_name(trigger.entity_id) }}: {{ trigger.to_state.name }}"
 
+- id: owl_alarm_offline
+  alias: Safety - Owl alarm offline
+  description: >-
+    Phone and Matrix notice when Home Assistant has lost an Owl alarm for 15 minutes, because smoke/CO
+    phone alerts cannot fire while it is offline. The alarm's own siren is not affected. Also checks
+    after a restart, since a running "for" timer does not survive one.
+  mode: queued
+  max: 10
+  triggers:
+    - trigger: state
+      id: down
+      entity_id: &owl_smoke
+        - binary_sensor.annie_smoke_co_smoke
+        - binary_sensor.weston_smoke_co_smoke
+      to: unavailable
+      for: "00:15:00"
+    - trigger: state
+      id: up
+      entity_id: *owl_smoke
+      from: unavailable
+      not_to: unknown
+    - trigger: homeassistant
+      id: start
+      event: start
+  conditions:
+    # Recovery notices only for outages long enough to have raised an alert
+    - condition: template
+      value_template: >-
+        {{ trigger.id != 'up'
+           or as_timestamp(now()) - as_timestamp(trigger.from_state.last_changed) >= 900 }}
+  actions:
+    - if: "{{ trigger.id == 'start' }}"
+      then:
+        - delay: "00:15:00"
+    - variables:
+        offline: >-
+          {% set ids = ['binary_sensor.annie_smoke_co_smoke', 'binary_sensor.weston_smoke_co_smoke'] %}
+          {{ ids | select('is_state', 'unavailable') | map('area_name') | join(' and ')
+             if trigger.id == 'start' else area_name(trigger.entity_id) }}
+    - condition: template
+      value_template: "{{ offline | trim != '' }}"
+    - variables:
+        title: "{{ 'Smoke alarm back online' if trigger.id == 'up' else 'Smoke alarm offline' }}"
+        message: >-
+          {% if trigger.id == 'up' %}Home Assistant can see the {{ offline }} alarm again.
+          {% else %}Home Assistant has lost the {{ offline }} smoke/CO alarm for 15 minutes. Phone alerts
+          will not work for it until it is back. Its own siren is not affected.{% endif %}
+    - parallel:
+        - action: script.turn_on
+          continue_on_error: true
+          target:
+            entity_id: script.matrix_homeassistant_alert
+          data:
+            variables:
+              title: "{{ title }}"
+              message: "{{ message }}"
+        - action: notify.mobile_app_iphone_robert
+          continue_on_error: true
+          data:
+            title: "{{ title }}"
+            message: "{{ message }}"
+
 - id: owl_air_quality_poor_fan_on
   alias: Air quality - run HVAC fan when bedroom air is poor
   description: When an Owl alarm reports poor air for 10 minutes, switch the HVAC fan from Auto to On to filter the air.
