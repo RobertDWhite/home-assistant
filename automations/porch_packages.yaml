@@ -1,0 +1,202 @@
+# Packages at the front door: which carrier it probably was, whether it is still outside, and what
+# the carriers say later. The deliveries app does the matching (rest/deliveries.yaml); this file
+# takes the snapshots and sends the messages.
+#
+# Speakers only ever get `speech`, which never names an item or a sender. Item names go to one phone.
+
+- id: package_delivered
+  alias: Front door - package delivered
+  description: Match a detected package to the deliveries due, then phone notification with the snapshot and a daytime Great Room announcement.
+  # Queued, not single: a second courier minutes later must not be dropped. The app merges repeats
+  # within 3 minutes.
+  mode: queued
+  max: 5
+  max_exceeded: silent
+  triggers:
+    # An event trigger, not a state one: a Protect reconnect restores the old state and used to
+    # announce a package that was not there.
+    - trigger: event.received
+      target:
+        entity_id: event.outside_front_door_g4_doorbell_pro_package
+      options:
+        event_type: detected
+  variables:
+    visitor: >-
+      {% set t = states('input_datetime.doorbell_recent_description_at') %}
+      {{ states('input_text.doorbell_recent_description')
+         if t not in ['unknown', 'unavailable', ''] and (now().timestamp() - as_timestamp(t, 0)) < 180 else '' }}
+  actions:
+    - alias: Let the courier step out of the picture
+      delay:
+        seconds: 4
+    - parallel:
+        - action: camera.snapshot
+          continue_on_error: true
+          target:
+            entity_id: camera.g4_doorbell_pro_package_camera
+          data:
+            filename: /config/www/porch/package.jpg
+        - action: camera.snapshot
+          continue_on_error: true
+          target:
+            entity_id: camera.g4_doorbell_pro_high
+          data:
+            filename: /config/www/porch/door.jpg
+    - action: rest_command.deliveries_porch_drop
+      continue_on_error: true
+      data:
+        visitor: "{{ visitor }}"
+      response_variable: answer
+    - variables:
+        ok: "{{ answer is defined and answer.status | default(0) == 200 and answer.content is mapping }}"
+        # Without an answer, still say that a package came.
+        drop: >-
+          {{ answer.content if ok else
+             {'notify': true, 'announce': true, 'merged': false, 'tag': 'porch', 'title': 'Package',
+              'message': 'A package was delivered at the front door.',
+              'speech': 'A package was just delivered at the front door.'} }}
+    - condition: template
+      value_template: "{{ drop.notify }}"
+    - parallel:
+        - action: notify.mobile_app_iphone_robert
+          continue_on_error: true
+          data:
+            title: "{{ drop.title }}"
+            message: "{{ drop.message or 'See the photo.' }}"
+            data:
+              tag: "{{ drop.tag }}"
+              image: "/local/porch/package.jpg?t={{ now().timestamp() | int }}"
+              url: https://deliveries.internal.white.fm
+        - if:
+            - condition: template
+              value_template: "{{ drop.announce }}"
+            - condition: time
+              after: "08:30:00"
+              before: "21:00:00"
+          then:
+            - action: script.sonos_say
+              continue_on_error: true
+              data:
+                sonos_entity: media_player.family_room
+                # was 0.4, too faint to hear
+                volume: 0.50
+                message: "{{ drop.speech }}"
+    - action: homeassistant.update_entity
+      continue_on_error: true
+      data:
+        entity_id: sensor.deliveries
+
+- id: porch_notices
+  alias: Front door - delivery follow-ups
+  description: >-
+    Send what the deliveries app has queued: the carrier's confirmation (replaces the first
+    notification), a delivery the camera did not see, and Saturday's Amazon return windows.
+  mode: single
+  max_exceeded: silent
+  triggers:
+    - trigger: state
+      entity_id: sensor.deliveries
+      attribute: updated
+  conditions:
+    - condition: template
+      value_template: "{{ state_attr('sensor.deliveries', 'notices') | int(0) > 0 }}"
+  actions:
+    - alias: A fresh picture, so "not seen" can say if something is there now
+      action: camera.snapshot
+      continue_on_error: true
+      target:
+        entity_id: camera.g4_doorbell_pro_package_camera
+      data:
+        filename: /config/www/porch/package.jpg
+    - action: rest_command.deliveries_porch_notices
+      response_variable: answer
+    - condition: template
+      value_template: "{{ answer.status == 200 and answer.content is mapping }}"
+    - repeat:
+        for_each: "{{ answer.content.notices }}"
+        sequence:
+          - action: notify.mobile_app_iphone_robert
+            continue_on_error: true
+            data:
+              title: "{{ repeat.item.title }}"
+              message: "{{ repeat.item.message }}"
+              data:
+                tag: "{{ repeat.item.tag }}"
+                url: https://deliveries.internal.white.fm
+                push:
+                  interruption-level: "{{ 'passive' if repeat.item.quiet else 'active' }}"
+
+- id: porch_still_there
+  alias: Front door - package still outside
+  description: While a package waits, look at the porch every 20 minutes; remind at dusk, before rain and when everyone has left.
+  mode: queued
+  max: 3
+  max_exceeded: silent
+  triggers:
+    - trigger: time_pattern
+      minutes: /20
+      id: routine
+    - trigger: sun
+      event: sunset
+      id: dusk
+    - trigger: numeric_state
+      entity_id: zone.home
+      below: 1
+      id: leaving
+  conditions:
+    - condition: template
+      value_template: "{{ (state_attr('sensor.deliveries', 'porch') or {}).waiting | default(false) }}"
+  actions:
+    - action: weather.get_forecasts
+      continue_on_error: true
+      target:
+        entity_id: weather.open_meteo
+      data:
+        type: hourly
+      response_variable: wx
+    - variables:
+        rain: >-
+          {% set ns = namespace(soon=false) %}
+          {% for f in (((wx | default({}, true)).get('weather.open_meteo') or {}).get('forecast') or [])[:4] %}
+            {% set at = as_timestamp(f.datetime, 0) - now().timestamp() %}
+            {% if -3600 < at < 7200 and (f.precipitation | default(0, true) | float(0)) > 0 %}{% set ns.soon = true %}{% endif %}
+          {% endfor %}
+          {{ ns.soon }}
+        reason: "{{ 'rain' if trigger.id == 'routine' and rain else trigger.id }}"
+    - action: camera.snapshot
+      continue_on_error: true
+      target:
+        entity_id: camera.g4_doorbell_pro_package_camera
+      data:
+        filename: /config/www/porch/package.jpg
+    - action: rest_command.deliveries_porch_check
+      data:
+        reason: "{{ reason }}"
+      response_variable: answer
+    - condition: template
+      value_template: "{{ answer.status == 200 and answer.content is mapping }}"
+    - if:
+        - condition: template
+          value_template: "{{ answer.content.clear }}"
+      then:
+        - alias: Picked up, so the dashboard's "check the porch" reminder is done too
+          action: input_boolean.turn_off
+          continue_on_error: true
+          target:
+            entity_id: input_boolean.porch_check_pending
+        - action: homeassistant.update_entity
+          continue_on_error: true
+          data:
+            entity_id: sensor.deliveries
+    - if:
+        - condition: template
+          value_template: "{{ answer.content.notify }}"
+      then:
+        - action: notify.mobile_app_iphone_robert
+          data:
+            title: "{{ answer.content.title }}"
+            message: "{{ answer.content.message }}"
+            data:
+              tag: porch-waiting
+              image: "/local/porch/package.jpg?t={{ now().timestamp() | int }}"
+              url: https://deliveries.internal.white.fm

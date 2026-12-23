@@ -1,0 +1,27 @@
+# The deliveries app's porch calls (whitehouse-rke2 apps/home/deliveries, src/porch.py). It reads
+# the snapshots automations/porch_packages.yaml has just saved under /local/porch/. The answers can
+# name what is in a package, so they need a token and go to a phone, never to a shared screen.
+deliveries_porch_drop:
+  url: https://deliveries.internal.white.fm/api/porch/drop
+  method: POST
+  timeout: 45
+  content_type: application/json
+  headers:
+    Authorization: !secret deliveries_porch_auth
+  payload: "{{ {'visitor': visitor | default('', true)} | to_json }}"
+deliveries_porch_check:
+  url: https://deliveries.internal.white.fm/api/porch/check
+  method: POST
+  timeout: 45
+  content_type: application/json
+  headers:
+    Authorization: !secret deliveries_porch_auth
+  payload: "{{ {'reason': reason} | to_json }}"
+deliveries_porch_notices:
+  url: https://deliveries.internal.white.fm/api/porch/notices
+  method: POST
+  timeout: 45
+  content_type: application/json
+  headers:
+    Authorization: !secret deliveries_porch_auth
+  payload: "{}"

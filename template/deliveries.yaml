@@ -37,3 +37,13 @@
       availability: "{{ state_attr('sensor.deliveries', 'fresh') == true }}"
       attributes:
         packages: "{{ state_attr('sensor.deliveries', 'attention_list') or [] }}"
+    - name: Package on the porch
+      unique_id: deliveries_on_porch
+      icon: mdi:package-variant
+      # Set when the doorbell sees a package, cleared when a later look finds the porch empty.
+      state: "{{ (state_attr('sensor.deliveries', 'porch') or {}).waiting | default(false) }}"
+      availability: "{{ state_attr('sensor.deliveries', 'porch') is mapping }}"
+      attributes:
+        parcels: "{{ (state_attr('sensor.deliveries', 'porch') or {}).parcels | default(none) }}"
+        since: "{{ (state_attr('sensor.deliveries', 'porch') or {}).since | default(none) }}"
+        last_carrier: "{{ (state_attr('sensor.deliveries', 'porch') or {}).last_carrier | default('') }}"

@@ -26,3 +26,8 @@
     - today_list
     - coming_list
     - attention_list
+    # Front door: porch {waiting, parcels, since, last, last_carrier}, each carrier's usual hours, and
+    # how many follow-ups wait for automations/porch_packages.yaml. Nothing here names an Amazon item.
+    - porch
+    - usual
+    - notices

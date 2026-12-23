@@ -163,41 +163,6 @@
           push:
             interruption-level: time-sensitive
 
-- id: package_delivered
-  alias: Front door - package delivered
-  description: Phone notification with the package-camera snapshot, plus a daytime Great Room announcement.
-  mode: single
-  max_exceeded: silent
-  triggers:
-    - trigger: state
-      entity_id: event.outside_front_door_g4_doorbell_pro_package
-      not_to:
-        - unknown
-        - unavailable
-  actions:
-    - parallel:
-        - action: notify.mobile_app_iphone_robert
-          continue_on_error: true
-          data:
-            title: Package
-            message: A package was delivered at the front door.
-            data:
-              image: /api/camera_proxy/camera.g4_doorbell_pro_package_camera
-        - if:
-            - condition: time
-              after: "08:30:00"
-              before: "21:00:00"
-          then:
-            - action: script.sonos_say
-              continue_on_error: true
-              data:
-                sonos_entity: media_player.family_room
-                # was 0.4, too faint to hear
-                volume: 0.50
-                message: A package was just delivered at the front door.
-    - delay:
-        minutes: 10
-
 - id: security_person_outside_at_night
   alias: Security - person in the yard overnight
   description: Phone alert when a camera sees a person in the backyard, driveway, garage or side yard between 23:00 and 05:30.
