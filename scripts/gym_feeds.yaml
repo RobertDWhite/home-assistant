@@ -35,7 +35,8 @@ gym_feed_play:
     target:
       entity_id: media_player.gym_fire_tv
     data:
-      command: am start -a android.intent.action.VIEW -d '{{ url }}' -t 'video/*' -n org.videolan.vlc/org.videolan.vlc.gui.video.VideoPlayerActivity
+      # VLC keeps playing the old stream if it is already open, so close it first.
+      command: am force-stop org.videolan.vlc; am start -W -a android.intent.action.VIEW -d '{{ url }}' -t 'video/*' -n org.videolan.vlc/org.videolan.vlc.gui.video.VideoPlayerActivity
 gym_summary_feed:
   alias: Gym Summary Feed
   mode: restart
