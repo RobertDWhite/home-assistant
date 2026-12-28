@@ -203,6 +203,77 @@
               }
             }
           ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Gym"
+            },
+            {
+              "type": "button",
+              "name": "Summary Feed",
+              "icon": "mdi:television",
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.gym_summary_feed"
+              }
+            },
+            {
+              "type": "button",
+              "name": "Camera Feed",
+              "icon": "mdi:cctv",
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.gym_cameras_feed"
+              }
+            },
+            {
+              "type": "button",
+              "name": "Weather Feed",
+              "icon": "mdi:weather-partly-cloudy",
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.gym_weather_feed"
+              }
+            },
+            {
+              "type": "button",
+              "name": "Summary Only Feed",
+              "icon": "mdi:television",
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.gym_summary_only_feed"
+              }
+            },
+            {
+              "type": "button",
+              "name": "Family Archive Feed",
+              "icon": "mdi:image-album",
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.gym_archive_feed"
+              }
+            },
+            {
+              "type": "button",
+              "name": "Stop",
+              "icon": "mdi:stop",
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.gym_screen_hide"
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "media_player.gym_fire_tv",
+              "name": "Fire TV",
+              "tap_action": {
+                "action": "more-info"
+              }
+            }
+          ]
         }
       ]
     },

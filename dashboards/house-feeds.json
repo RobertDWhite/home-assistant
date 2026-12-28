@@ -554,6 +554,21 @@
           }
         }
       ]
+    },
+    {
+      "title": "Family Archive",
+      "path": "archive",
+      "type": "panel",
+      "cards": [
+        {
+          "type": "iframe",
+          "url": "https://family.internal.white.fm/screen#SCREEN_TOKEN",
+          "aspect_ratio": "56.25%",
+          "card_mod": {
+            "style": "ha-card { border-radius: 0; overflow: hidden; }"
+          }
+        }
+      ]
     }
   ]
 }

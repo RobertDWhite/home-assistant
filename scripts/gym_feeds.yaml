@@ -1,0 +1,102 @@
+# Gym Fire TV (androidtv/ADB). A Fire TV can't take a stream from play_media, so the
+# controller opens the HLS address in VLC (installed from VideoLAN) through ADB.
+gym_feed_play:
+  alias: Gym feed controller
+  mode: restart
+  fields:
+    url:
+      required: true
+      selector:
+        text: {}
+    title:
+      required: true
+      selector:
+        text: {}
+  sequence:
+  - if:
+    - condition: state
+      entity_id: media_player.gym_fire_tv
+      state:
+      - unknown
+      - unavailable
+    then:
+    - stop: Gym Fire TV is unavailable. Check that it is powered and on the network.
+      error: true
+  - if:
+    - condition: state
+      entity_id: media_player.gym_fire_tv
+      state: 'off'
+    then:
+    - action: media_player.turn_on
+      target:
+        entity_id: media_player.gym_fire_tv
+    - delay: 4
+  - action: androidtv.adb_command
+    target:
+      entity_id: media_player.gym_fire_tv
+    data:
+      command: am start -a android.intent.action.VIEW -d '{{ url }}' -t 'video/*' -n org.videolan.vlc/org.videolan.vlc.gui.video.VideoPlayerActivity
+gym_summary_feed:
+  alias: Gym Summary Feed
+  mode: restart
+  icon: mdi:television-play
+  sequence:
+  - action: script.gym_feed_play
+    data:
+      url: http://10.99.5.60/stream.m3u8
+      title: Summary Feed
+gym_cameras_feed:
+  alias: Gym Camera Feed
+  mode: restart
+  icon: mdi:television-play
+  sequence:
+  - action: script.gym_feed_play
+    data:
+      url: http://10.99.5.60/cameras/stream.m3u8
+      title: Camera Feed
+gym_weather_feed:
+  alias: Gym Weather Feed
+  mode: restart
+  icon: mdi:television-play
+  sequence:
+  - action: script.gym_feed_play
+    data:
+      url: http://10.99.5.60/weather/stream.m3u8
+      title: Weather Feed
+gym_summary_only_feed:
+  alias: Gym Summary Only Feed
+  mode: restart
+  icon: mdi:television-play
+  sequence:
+  - action: script.gym_feed_play
+    data:
+      url: http://10.99.5.60/summary/stream.m3u8
+      title: Summary Only Feed
+gym_archive_feed:
+  alias: Gym Family Archive Feed
+  mode: restart
+  icon: mdi:image-album
+  sequence:
+  - action: script.gym_feed_play
+    data:
+      url: http://10.99.5.60/archive/stream.m3u8
+      title: Family Archive Feed
+gym_screen_hide:
+  alias: Gym screen - stop
+  description: Leave VLC only when it is showing a house feed; other apps are left alone.
+  mode: single
+  sequence:
+  - condition: state
+    entity_id: media_player.gym_fire_tv
+    attribute: app_id
+    state: org.videolan.vlc
+  - action: androidtv.adb_command
+    target:
+      entity_id: media_player.gym_fire_tv
+    data:
+      command: am force-stop org.videolan.vlc
+  - action: androidtv.adb_command
+    target:
+      entity_id: media_player.gym_fire_tv
+    data:
+      command: HOME
