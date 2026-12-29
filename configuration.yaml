@@ -86,18 +86,6 @@ frontend:
 # Add themes
   themes: !include themes.yaml
 
-gdacs:
-  categories:
-    - Drought
-    - Earthquake
-    - Flood
-    - Tropical Cyclone
-    - Tsunami
-    - Volcano
-  radius: 1000
-  latitude: !secret latitude_sec
-  longitude: !secret longitude_sec
-
 geo_location:
   - platform: adsb_tar1090
     url: https://adsb.internal.w3rdw.radio/data/aircraft.json   # http 301s to https; takes effect on restart
@@ -352,14 +340,8 @@ homekit:
         - script.master_bathroom_weather_feed
         - script.master_bathroom_summary_only_feed
 
+# Connection settings live in the InfluxDB UI integration; only tags are read from YAML.
 influxdb:
-  host: !secret host_influx
-  port: 443
-  ssl: true
-  api_version: 2
-  organization: !secret influx_org
-  bucket: homeassistant
-  token: !secret influx_token
   tags:
     source: HA
 
