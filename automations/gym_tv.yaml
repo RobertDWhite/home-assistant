@@ -1,0 +1,30 @@
+# The gym TV forgets two things when it loses power: its home screen helper and some
+# switched-off apps. Both are put back once it answers again; the helper is checked
+# every ten minutes as well.
+- id: gym_tv_keep_home_screen
+  alias: Gym TV - keep the home screen in place
+  mode: single
+  max_exceeded: silent
+  triggers:
+  - trigger: state
+    entity_id: media_player.gym_fire_tv
+    from: unavailable
+    for: 00:00:15
+    id: full
+  - trigger: time_pattern
+    minutes: /10
+    id: check
+  conditions:
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: media_player.gym_fire_tv
+      state:
+      - unavailable
+      - unknown
+  actions:
+  - action: androidtv.adb_command
+    target:
+      entity_id: media_player.gym_fire_tv
+    data:
+      command: sh /data/local/tmp/keep.sh {{ trigger.id | default('full') }}
