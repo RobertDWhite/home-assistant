@@ -78,19 +78,41 @@ gym_archive_feed:
   mode: restart
   icon: mdi:image-album
   sequence:
-  - action: script.gym_feed_play
+  - if:
+    - condition: state
+      entity_id: media_player.gym_fire_tv
+      state:
+      - unknown
+      - unavailable
+    then:
+    - stop: Gym Fire TV is unavailable. Check that it is powered and on the network.
+      error: true
+  # This feed has its own app on the TV, which also opens whenever the TV turns on.
+  - if:
+    - condition: state
+      entity_id: media_player.gym_fire_tv
+      state: 'off'
+    then:
+    - action: media_player.turn_on
+      target:
+        entity_id: media_player.gym_fire_tv
+    - delay: 4
+  - action: androidtv.adb_command
+    target:
+      entity_id: media_player.gym_fire_tv
     data:
-      url: http://10.99.5.60/archive/stream.m3u8
-      title: Family Archive Feed
+      command: am force-stop org.videolan.vlc; am start -n fm.white.familyscreen/.FeedActivity
 gym_screen_hide:
   alias: Gym screen - stop
-  description: Leave VLC only when it is showing a house feed; other apps are left alone.
+  description: Go to the home screen only when a house feed is showing; other apps are left alone.
   mode: single
   sequence:
   - condition: state
     entity_id: media_player.gym_fire_tv
     attribute: app_id
-    state: org.videolan.vlc
+    state:
+    - org.videolan.vlc
+    - fm.white.familyscreen
   - action: androidtv.adb_command
     target:
       entity_id: media_player.gym_fire_tv
