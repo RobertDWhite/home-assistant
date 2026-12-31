@@ -1,5 +1,6 @@
 # Loud alarm for security alerts from the server monitoring. The webhook ID is in
-# secrets.yaml. One phone alert per alarm; it ignores silent mode and Focus.
+# secrets.yaml. One phone alert per alarm; it ignores silent mode and
+# Focus, except from midnight to 8:00, when it arrives without a sound.
 
 - id: cluster_intrusion_alarm
   alias: Security - server intrusion alarm
@@ -51,17 +52,34 @@
               sonos_entity: media_player.unnamed_room_2
               volume: 0.8
               message: Security warning. Possible intruder on the server network. Check your phone.
-    - action: notify.mobile_app_iphone_robert
-      continue_on_error: true
-      data:
-        title: INTRUSION ALERT
-        message: "{{ what }}"
-        data:
-          tag: cluster-intrusion
-          url: https://soc.internal.white.fm
-          push:
-            sound:
-              name: default
-              critical: 1
-              volume: 1.0
-            interruption-level: critical
+    - if:
+        - condition: time
+          after: "00:00:00"
+          before: "08:00:00"
+      then:
+        - action: notify.mobile_app_iphone_robert
+          continue_on_error: true
+          data:
+            title: INTRUSION ALERT
+            message: "{{ what }}"
+            data:
+              tag: cluster-intrusion
+              url: https://soc.internal.white.fm
+              push:
+                sound: none
+                interruption-level: passive
+      else:
+        - action: notify.mobile_app_iphone_robert
+          continue_on_error: true
+          data:
+            title: INTRUSION ALERT
+            message: "{{ what }}"
+            data:
+              tag: cluster-intrusion
+              url: https://soc.internal.white.fm
+              push:
+                sound:
+                  name: default
+                  critical: 1
+                  volume: 1.0
+                interruption-level: critical
