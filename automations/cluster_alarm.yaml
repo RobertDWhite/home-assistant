@@ -1,0 +1,86 @@
+# Loud alarm for security alerts from the server monitoring. The webhook ID is in
+# secrets.yaml. The phone alarm ignores silent mode and Focus, and repeats every
+# minute until someone taps "I'm on it" (or for an hour).
+
+- id: cluster_intrusion_alarm
+  alias: Security - server intrusion alarm
+  description: Critical phone alert repeated until acknowledged, plus a daytime house announcement, when monitoring reports an intruder.
+  mode: single
+  max_exceeded: silent
+  triggers:
+    - trigger: webhook
+      webhook_id: !secret cluster_alarm_webhook_id
+      allowed_methods: [POST]
+      local_only: true
+  variables:
+    firing: "{{ ((trigger.json | default({})).alerts | default([])) | selectattr('status', 'eq', 'firing') | list }}"
+    what: >-
+      {{ (firing | map(attribute='annotations.summary') | reject('undefined') | unique | list)[:4]
+         | join('; ') | truncate(300) or 'Unknown alert' }}
+  conditions:
+    - condition: template
+      value_template: "{{ firing | count > 0 }}"
+  actions:
+    - action: script.turn_on
+      continue_on_error: true
+      target:
+        entity_id: script.matrix_homeassistant_alert
+      data:
+        variables:
+          title: INTRUSION ALERT
+          message: "{{ what }}"
+    - if:
+        - condition: time
+          after: "08:00:00"
+          before: "21:00:00"
+      then:
+        - action: script.turn_on
+          continue_on_error: true
+          target:
+            entity_id: script.sonos_say
+          data:
+            variables:
+              sonos_entity: media_player.family_room
+              volume: 0.8
+              message: Security warning. Possible intruder on the server network. Check your phone.
+        - action: script.turn_on
+          continue_on_error: true
+          target:
+            entity_id: script.sonos_say
+          data:
+            variables:
+              sonos_entity: media_player.unnamed_room_2
+              volume: 0.8
+              message: Security warning. Possible intruder on the server network. Check your phone.
+    - repeat:
+        sequence:
+          - action: notify.mobile_app_iphone_robert
+            continue_on_error: true
+            data:
+              title: "INTRUSION ALERT{{ ' (' ~ repeat.index ~ ')' if repeat.index > 1 else '' }}"
+              message: "{{ what }}"
+              data:
+                tag: cluster-intrusion
+                url: https://soc.internal.white.fm
+                push:
+                  sound:
+                    name: default
+                    critical: 1
+                    volume: 1.0
+                  interruption-level: critical
+                actions:
+                  - action: CLUSTER_ALARM_ACK
+                    title: I'm on it
+                  - action: URI
+                    title: Open incidents
+                    uri: https://soc.internal.white.fm
+          - wait_for_trigger:
+              - trigger: event
+                event_type: mobile_app_notification_action
+                event_data:
+                  action: CLUSTER_ALARM_ACK
+            timeout: "00:01:00"
+            continue_on_timeout: true
+        until:
+          - condition: template
+            value_template: "{{ wait.trigger is not none or repeat.index >= 60 }}"
