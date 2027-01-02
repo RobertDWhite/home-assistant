@@ -4,7 +4,7 @@
 
 - id: owl_smoke_co_detected
   alias: Safety - Owl alarm detects smoke or CO
-  description: Critical phone alert and full-volume house announcement when an Owl alarm detects smoke or carbon monoxide.
+  description: Critical phone alert when an Owl alarm detects smoke or carbon monoxide, plus a house announcement for carbon monoxide.
   mode: single
   max_exceeded: silent
   triggers:
@@ -42,30 +42,34 @@
                   critical: 1
                   volume: 1.0
               interruption-level: critical
-        - action: script.sonos_say
-          continue_on_error: true
-          data:
-            sonos_entity: media_player.family_room
-            volume: 0.8
-            message: "{{ message }}"
-        - action: script.sonos_say
-          continue_on_error: true
-          data:
-            sonos_entity: media_player.unnamed_room_2
-            volume: 0.8
-            message: "{{ message }}"
-        - action: script.sonos_say
-          continue_on_error: true
-          data:
-            sonos_entity: media_player.dining_room
-            volume: 0.8
-            message: "{{ message }}"
-        - action: script.sonos_say
-          continue_on_error: true
-          data:
-            sonos_entity: media_player.unnamed_room
-            volume: 0.8
-            message: "{{ message }}"
+        # Speakers announce carbon monoxide only; smoke goes to the phone and Matrix.
+        - if: "{{ 'carbon_monoxide' in trigger.entity_id }}"
+          then:
+            - parallel:
+                - action: script.sonos_say
+                  continue_on_error: true
+                  data:
+                    sonos_entity: media_player.family_room
+                    volume: 0.8
+                    message: "{{ message }}"
+                - action: script.sonos_say
+                  continue_on_error: true
+                  data:
+                    sonos_entity: media_player.unnamed_room_2
+                    volume: 0.8
+                    message: "{{ message }}"
+                - action: script.sonos_say
+                  continue_on_error: true
+                  data:
+                    sonos_entity: media_player.dining_room
+                    volume: 0.8
+                    message: "{{ message }}"
+                - action: script.sonos_say
+                  continue_on_error: true
+                  data:
+                    sonos_entity: media_player.unnamed_room
+                    volume: 0.8
+                    message: "{{ message }}"
 
 - id: owl_alarm_maintenance
   alias: Safety - Owl alarm needs attention
