@@ -10,12 +10,18 @@
   triggers:
     - trigger: state
       entity_id:
-        - binary_sensor.annie_smoke_co_smoke
         - binary_sensor.annie_smoke_co_carbon_monoxide
-        - binary_sensor.weston_smoke_co_smoke
         - binary_sensor.weston_smoke_co_carbon_monoxide
       from: "off"
       to: "on"
+    # Ignore momentary smoke readings
+    - trigger: state
+      entity_id:
+        - binary_sensor.annie_smoke_co_smoke
+        - binary_sensor.weston_smoke_co_smoke
+      from: "off"
+      to: "on"
+      for: "00:00:10"
   variables:
     hazard: "{{ 'Carbon monoxide' if 'carbon_monoxide' in trigger.entity_id else 'Smoke' }}"
     room: "{{ area_name(trigger.entity_id) or 'the house' }}"
